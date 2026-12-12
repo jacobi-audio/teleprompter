@@ -2,6 +2,7 @@ var initPageSpeed = 35,
 	initFontSize = 60,
 	scrollDelay,
 	timedScrollActive = false,
+	scrollMode = 'voice', // 'voice' or 'timed'
 	wakeLockSentinel = null,
 	timer = $('.clock').timer({ stopVal: 10000 });
 
@@ -31,6 +32,30 @@ document.addEventListener('visibilitychange', function () {
 		requestWakeLock();
 	}
 });
+
+function setScrollMode(mode) {
+	scrollMode = mode;
+	var $toggle = $('#mode-toggle');
+	if (mode === 'timed') {
+		$toggle.removeClass('is-voice').addClass('is-timed');
+		$('body').addClass('timed-mode');
+	} else {
+		$toggle.removeClass('is-timed').addClass('is-voice');
+		$('body').removeClass('timed-mode');
+	}
+
+	// If currently playing, switch engines live without losing position
+	if ($('body').hasClass('playing')) {
+		if (mode === 'timed') {
+			SR.stop();
+			start_timed_scroll();
+		} else {
+			timedScrollActive = false;
+			clearTimeout(scrollDelay);
+			SR.start();
+		}
+	}
+}
 
 $(function() {
 
@@ -76,6 +101,11 @@ $(function() {
 
 	fontSize(false);
 	speed(false);
+
+	// Mode Toggle (Voice vs. Timed Auto-Scroll)
+	$('#mode-toggle').click(function () {
+		setScrollMode(scrollMode === 'voice' ? 'timed' : 'voice');
+	});
 
 	// Info Modal handlers
 	$('.button.info-btn').click(function(){
@@ -172,6 +202,11 @@ function pageScroll()
 
 function start_timed_scroll()
 {
+	if (scrollMode !== 'timed') {
+		scrollMode = 'timed';
+		$('#mode-toggle').removeClass('is-voice').addClass('is-timed');
+		$('body').addClass('timed-mode');
+	}
 	timedScrollActive = true;
 	SR.showStatus('Timed Auto-Scroll Active (adjust Speed slider)', false, false);
 	pageScroll();
@@ -252,7 +287,12 @@ function start_teleprompter()
 
 	requestWakeLock();
 	window.timer.startTimer();
-	SR.start();
+
+	if (scrollMode === 'timed') {
+		start_timed_scroll();
+	} else {
+		SR.start();
+	}
 }
 
 function stop_teleprompter()
